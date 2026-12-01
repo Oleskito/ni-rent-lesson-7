@@ -9,6 +9,8 @@ class Manager:
         self.tenants = {}
         self.transfers = []
         self.bills = []
+        self.min_transfer_amount = 0.0
+        self.max_transfer_amount = float("inf")
        
         self.load_data()
 
@@ -114,13 +116,16 @@ class Manager:
         return any([bill for bill in self.bills if bill.apartment == apartment_key and bill.settlement_year == year and bill.settlement_month == month])
 
     def set_transfer_limits(self, min_amount: float, max_amount: float) -> None:
+        """Set allowed minimum and maximum transfer amount in PLN."""
         if min_amount < 0 or min_amount > max_amount:
             raise ValueError("Invalid transfer limits: require 0 <= min_amount <= max_amount")
         self.min_transfer_amount = min_amount
         self.max_transfer_amount = max_amount
 
     def is_transfer_valid(self, transfer: Transfer) -> bool:
+        """Check whether a transfer amount is within the configured limits."""
         return self.min_transfer_amount <= transfer.amount_pln <= self.max_transfer_amount
 
     def get_invalid_transfers(self) -> List[Transfer]:
+        """Return all transfers whose amount falls outside the configured limits."""
         return [transfer for transfer in self.transfers if not self.is_transfer_valid(transfer)]
