@@ -1,3 +1,4 @@
+import pytest
 from src.models import Bill, Parameters, TenantSettlement, ApartmentSettlement, Transfer
 from src.manager import Manager
 
@@ -85,3 +86,95 @@ def test_apartment_has_any_bills():
 
     has_bills = manager.has_any_bills('apart-polanka', 2025, 3)
     assert has_bills == False
+
+
+# ==============================================================================
+# WIELKA WYMIANA FUNKCJONALNA - WARIANT A (Zleceniodawca: Osoba 1)
+# System walidacji wartości skrajnych przelewów w klasie Manager.
+# WYMOGI DLA OSOBY 2:
+# 1. manager.set_transfer_limits(min_amount: float, max_amount: float) -> None
+#    - Ustawia minimalną i maksymalną dozwoloną kwotę przelewu/zwrotu.
+#    - Podnosi ValueError, gdy min_amount > max_amount lub gdy min_amount < 0.
+# 2. manager.is_transfer_valid(transfer: Transfer) -> bool
+#    - Sprawdza, czy kwota danego przelewu mieści się w zdefiniowanym przedziale:
+#      min_amount <= transfer.amount_pln <= max_amount.
+# 3. manager.get_invalid_transfers() -> list[Transfer]
+#    - Zwraca listę obiektów Transfer z manager.transfers, które wykraczają poza
+#      ustalone limity (kwota < min_amount lub kwota > max_amount).
+# ==============================================================================
+
+def test_variant_a_limits_validation_error_on_invalid_bounds():
+    """
+    Sprawdza, czy próba ustawienia limitów z min_amount > max_amount
+    lub min_amount < 0 podnosi ValueError.
+    """
+    manager = Manager(Parameters())
+    
+    with pytest.raises(ValueError):
+        manager.set_transfer_limits(min_amount=5000.0, max_amount=1000.0)
+
+    with pytest.raises(ValueError):
+        manager.set_transfer_limits(min_amount=-10.0, max_amount=1000.0)
+
+
+def test_variant_a_all_transfers_valid_within_limits():
+    """
+    Dla standardowego zestawu przelewów (wszystkie po 2500 PLN),
+    przy limitach 100 - 5000 PLN, żaden przelew nie powinien być uznany za błędny.
+    """
+    manager = Manager(Parameters())
+    manager.set_transfer_limits(min_amount=100.0, max_amount=5000.0)
+
+    invalid_transfers = manager.get_invalid_transfers()
+    assert isinstance(invalid_transfers, list)
+    assert len(invalid_transfers) == 0
+
+
+def test_variant_a_detects_extreme_transfers_below_min_and_above_max():
+    """
+    Weryfikuje, czy manager poprawnie wykrywa skrajne przelewy:
+    - poniżej kwoty minimalnej (np. podejrzanie niski przelew 5 PLN)
+    - powyżej kwoty maksymalnej (np. przelew na 1 000 000 PLN)
+    """
+    manager = Manager(Parameters())
+    manager.set_transfer_limits(min_amount=100.0, max_amount=10_000.0)
+
+    too_low_transfer = Transfer(
+        amount_pln=5.0,
+        date="2025-01-10",
+        tenant="tenant-1",
+        settlement_year=2025,
+        settlement_month=1
+    )
+    too_high_transfer = Transfer(
+        amount_pln=1_000_000.0,
+        date="2025-01-11",
+        tenant="tenant-2",
+        settlement_year=2025,
+        settlement_month=1
+    )
+
+    manager.transfers.append(too_low_transfer)
+    manager.transfers.append(too_high_transfer)
+
+    invalid_transfers = manager.get_invalid_transfers()
+    assert len(invalid_transfers) == 2
+    assert too_low_transfer in invalid_transfers
+    assert too_high_transfer in invalid_transfers
+
+
+def test_variant_a_is_transfer_valid_helper():
+    """
+    Testuje pomocniczą metodę is_transfer_valid(transfer),
+    weryfikującą pojedynczy obiekt Transfer.
+    """
+    manager = Manager(Parameters())
+    manager.set_transfer_limits(min_amount=200.0, max_amount=3000.0)
+
+    valid_transfer = Transfer(amount_pln=1500.0, date="2025-01-01", tenant="tenant-1", settlement_year=None, settlement_month=None)
+    too_low = Transfer(amount_pln=50.0, date="2025-01-01", tenant="tenant-1", settlement_year=None, settlement_month=None)
+    too_high = Transfer(amount_pln=5000.0, date="2025-01-01", tenant="tenant-1", settlement_year=None, settlement_month=None)
+
+    assert manager.is_transfer_valid(valid_transfer) is True
+    assert manager.is_transfer_valid(too_low) is False
+    assert manager.is_transfer_valid(too_high) is False
