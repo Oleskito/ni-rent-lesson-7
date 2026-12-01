@@ -171,9 +171,9 @@ def test_variant_a_is_transfer_valid_helper():
     manager = Manager(Parameters())
     manager.set_transfer_limits(min_amount=200.0, max_amount=3000.0)
 
-    valid_transfer = Transfer(amount_pln=1500.0, date="2025-01-01", tenant="tenant-1")
-    too_low = Transfer(amount_pln=50.0, date="2025-01-01", tenant="tenant-1")
-    too_high = Transfer(amount_pln=5000.0, date="2025-01-01", tenant="tenant-1")
+    valid_transfer = Transfer(amount_pln=1500.0, date="2025-01-01", tenant="tenant-1", settlement_year=None, settlement_month=None)
+    too_low = Transfer(amount_pln=50.0, date="2025-01-01", tenant="tenant-1", settlement_year=None, settlement_month=None)
+    too_high = Transfer(amount_pln=5000.0, date="2025-01-01", tenant="tenant-1", settlement_year=None, settlement_month=None)
 
     assert manager.is_transfer_valid(valid_transfer) is True
     assert manager.is_transfer_valid(too_low) is False
